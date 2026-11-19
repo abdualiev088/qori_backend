@@ -19,9 +19,12 @@ class ApiTest(APITestCase):
         cache.clear()  # Throttle counters live in the cache.
 
     def guest(self):
-        res = self.client.post("/v1/auth/guest")
-        self.assertEqual(res.status_code, 201)
-        return res.data
+        """A guest account like older app versions made, with tokens and user data."""
+        from .serializers import UserSerializer
+        from .services import issue_tokens
+
+        user = User.objects.create_guest()
+        return {**issue_tokens(user), "user": UserSerializer(user).data}
 
     def bearer(self, access):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
@@ -31,12 +34,8 @@ class ApiTest(APITestCase):
 
 
 class GuestTests(ApiTest):
-    def test_guest_gets_tokens_and_can_use_me(self):
-        guest = self.guest()
-        self.assertTrue(guest["user"]["is_guest"])
-        self.assertIsNone(guest["user"]["email"])
-        self.bearer(guest["access"])
-        self.assertEqual(self.client.get("/v1/me").data["id"], guest["user"]["id"])
+    def test_new_guest_accounts_are_no_longer_made(self):
+        self.assertEqual(self.client.post("/v1/auth/guest").status_code, 404)
 
     def test_me_requires_a_token(self):
         res = self.client.get("/v1/me")
@@ -87,28 +86,28 @@ class EmailFlowTests(ApiTest):
 
     def test_signup_from_guest_keeps_the_same_user_and_data(self):
         guest = self.guest()
+        for ayah in (1, 2, 3):
+            LearnedAyah.objects.create(user_id=guest["user"]["id"], surah=68, ayah=ayah)
         self.bearer(guest["access"])
-        self.client.put("/v1/progress/68", {"ayahs": [1, 2, 3]}, format="json")
 
         res = self.client.post("/v1/auth/email/signup", {"name": "A", "email": "a@b.co", "password": "secret123"})
         self.assertEqual(res.data["user"]["id"], guest["user"]["id"])
         self.bearer(res.data["access"])
         self.assertEqual(self.client.get("/v1/progress").data, {"68": [1, 2, 3]})
 
-    def test_signin_from_guest_merges_progress_and_deletes_guest(self):
+    def test_signin_from_guest_keeps_the_accounts_progress_and_deletes_guest(self):
         account = User.objects.create_user("a@b.co", "secret123")
         LearnedAyah.objects.create(user=account, surah=68, ayah=5)
 
         guest = self.guest()
+        LearnedAyah.objects.create(user_id=guest["user"]["id"], surah=1, ayah=1)
         self.bearer(guest["access"])
-        self.client.put("/v1/progress/68", {"ayahs": [1, 5]}, format="json")
-        self.client.put("/v1/progress/1", {"ayahs": [1]}, format="json")
 
         res = self.client.post("/v1/auth/email/signin", {"email": "a@b.co", "password": "secret123"})
         self.assertEqual(res.data["user"]["id"], str(account.id))
         self.assertFalse(User.objects.filter(pk=guest["user"]["id"]).exists())
         self.bearer(res.data["access"])
-        self.assertEqual(self.client.get("/v1/progress").data, {"1": [1], "68": [1, 5]})
+        self.assertEqual(self.client.get("/v1/progress").data, {"68": [5]})
 
     def test_an_expired_guest_token_does_not_block_signin(self):
         User.objects.create_user("a@b.co", "secret123")

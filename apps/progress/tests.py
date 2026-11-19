@@ -13,7 +13,7 @@ from .services import absorb_progress
 class ProgressTests(APITestCase):
     def setUp(self):
         cache.clear()
-        self.user = User.objects.create_guest()
+        self.user = User.objects.create_user(email="a@b.co", password="secret123")
         self.client.force_authenticate(self.user)
 
     def put(self, surah, ayahs, updated_at=None):
@@ -75,12 +75,20 @@ class ProgressTests(APITestCase):
 
     def test_users_cannot_see_each_others_progress(self):
         self.put(68, [1])
-        self.client.force_authenticate(User.objects.create_guest())
+        self.client.force_authenticate(User.objects.create_user(email="c@d.co", password="secret123"))
         self.assertEqual(self.client.get("/v1/progress").data, {})
 
     def test_requires_auth(self):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get("/v1/progress").status_code, 401)
+
+    def test_guest_accounts_cannot_read_or_change_progress(self):
+        self.client.force_authenticate(User.objects.create_guest())
+        self.assertEqual(self.client.get("/v1/progress").status_code, 403)
+        res = self.client.put("/v1/progress/68", {"ayahs": [1]}, format="json")
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.data["error"]["code"], "account_required")
+        self.assertEqual(self.client.post("/v1/progress/merge", {"68": [1]}, format="json").status_code, 403)
 
 
 class AbsorbTests(APITestCase):

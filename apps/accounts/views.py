@@ -33,13 +33,6 @@ class AuthView(APIView):
     throttle_scope = "auth"
 
 
-class GuestView(AuthView):
-    """POST /v1/auth/guest: a new guest account, so the app can sync before sign-up."""
-
-    def post(self, request):
-        return auth_response(User.objects.create_guest(), status.HTTP_201_CREATED)
-
-
 class EmailCheckView(AuthView):
     """POST /v1/auth/email/check: whether the email has an account (the email-first screen's first step)."""
 

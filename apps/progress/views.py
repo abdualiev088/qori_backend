@@ -1,6 +1,7 @@
 from django.http import Http404
 from rest_framework import serializers, status
 from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -8,8 +9,22 @@ from . import services
 from .surahs import is_valid_surah
 
 
+class IsAccount(BasePermission):
+    """Quran progress belongs to a signed-in account. Guest accounts (from older app
+    versions) and anonymous requests can't read or change it."""
+
+    code = "account_required"
+    message = "Sign in to save your Quran progress."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(user and user.is_authenticated and not user.is_guest)
+
+
 class ProgressView(APIView):
     """GET /v1/progress: {"68": [1, 2, 3], ...}, the same shape as the app's hifdth.learned.v1."""
+
+    permission_classes = [IsAccount]
 
     def get(self, request):
         return Response(services.get_progress(request.user))
@@ -26,6 +41,8 @@ class SurahProgressView(APIView):
     Last write wins by the client's `updated_at`. If the server already has a
     newer write, nothing changes and the response is 409 with the server's set.
     """
+
+    permission_classes = [IsAccount]
 
     def put(self, request, surah: int):
         if not is_valid_surah(surah):
@@ -47,6 +64,8 @@ class ProgressMergeView(APIView):
 
     Call it once on first sign-in. Returns the merged progress for the device to save.
     """
+
+    permission_classes = [IsAccount]
 
     def post(self, request):
         if not isinstance(request.data, dict):

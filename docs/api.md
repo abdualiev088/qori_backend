@@ -28,15 +28,14 @@ Sign-in endpoints return the same body:
 }
 ```
 
-**Guest carry-over.** Call any sign-in endpoint with the guest's bearer token and the guest's data is kept:
-- **Sign up**, or a **first** Apple/Google sign-in, turns the guest into the account. The user `id` stays the same.
-- **Sign in** to an account that already exists merges the guest's progress into it (union) and deletes the guest. The guest's tokens stop working, so store the new ones.
+**No guest accounts.** Quran progress belongs to a signed-in account; the app works signed out but can't change progress. Older app versions may still hold a guest session:
+- **Sign up**, or a **first** Apple/Google sign-in, with a guest's bearer token turns that guest into the account (same `id`).
+- **Sign in** to an existing account with a guest's token deletes the guest without merging its progress: the account's ayahs win.
 
 An expired or invalid guest token is ignored and never blocks sign-in.
 
 | Method and path | Body | Response |
 | --- | --- | --- |
-| `POST /auth/guest` | none | `201` + tokens. Call this on first launch, so progress syncs before sign-up. |
 | `POST /auth/email/check` | `{email}` | `{exists: bool}`. Step 1 of the email-first screen. |
 | `POST /auth/email/signup` | `{name, email, password}` | `201` + tokens. `409 email_taken`. The password needs 8+ characters and a number (same rules as the app). |
 | `POST /auth/email/signin` | `{email, password}` | tokens. `401 invalid_credentials`. |
@@ -70,6 +69,8 @@ Throttled per IP: auth endpoints at 20 per minute, password reset at 5 per hour 
 ## Progress (learned ayahs)
 
 The same shape as the app's `SharedPreferences` key `hifdth.learned.v1`. Surahs run 1–114. Ayah numbers outside 1 to that surah's count are dropped silently, as in `LearnedStore`. A surah is learned when every ayah is in its list. There is no separate flag.
+
+Every progress endpoint needs a signed-in account. A guest session gets `403 account_required` ("Sign in to save your Quran progress.").
 
 | Method and path | Body | Response |
 | --- | --- | --- |

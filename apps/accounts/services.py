@@ -15,7 +15,6 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, AuthenticationFailed
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.progress.services import absorb_progress
 
 from .models import SocialAccount, User, normalize_email
 from .social import Identity
@@ -37,9 +36,10 @@ def _guest_or_none(user) -> User | None:
 
 
 def _adopt_guest(account: User, guest: User | None) -> None:
+    """Signing in to an existing account from a leftover guest session (older app
+    versions) drops the guest. Its progress is not merged: the account's ayahs win."""
     if guest is None or guest.pk == account.pk:
         return
-    absorb_progress(account, guest)
     guest.delete()
 
 
