@@ -3,6 +3,9 @@ djangorestframework==3.18.3
 djangorestframework_simplejwt==5.5.1
 dj-database-url==3.1.2
 PyJWT[crypto]==2.15.1
+mutagen==1.48.1
+# Audio in S3 / Cloudflare R2 (only used when AWS_STORAGE_BUCKET_NAME is set)
+django-storages[s3]==1.14.6
 # Production: Postgres driver and app server
 psycopg[binary]>=3.2
 gunicorn>=23

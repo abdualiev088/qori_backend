@@ -86,3 +86,25 @@ Every progress endpoint needs a signed-in account. A guest session gets `403 acc
 2. **On every `LearnedStore.commit`:** save locally as today. Then queue `PUT /progress/{surah}` with `updated_at = now`, and send it when the device is online. On `409`, replace the local set with the response's `ayahs`.
 3. **On app start or resume while online:** flush the queue, then `GET /progress` and save the result locally.
 4. **Right after any sign-in or sign-up:** `POST /progress/merge` with the whole local `hifdth.learned.v1` map, and save the response locally. This covers a device that was used offline before its guest account existed.
+
+## Quran content and audio
+
+Public: no sign-in, and a bearer token is ignored. Responses carry `Cache-Control: public, max-age=3600` and an `ETag`, so a CDN can answer them and a re-check with `If-None-Match` gets `304`.
+
+| Method and path | Response |
+| --- | --- |
+| `GET /surahs` | `[{number, name, name_ar, ayah_count, has_basmala}]`, all 114. `has_basmala` is false for 1 (its Basmala is ayah 1) and 9. |
+| `GET /surahs/{n}` | the surah, plus `ayahs: [{number, text_ar, translation_en}]` |
+| `GET /recitations` | `[{slug, name, surahs: [1, …]}]`: each reciter and the surahs whose audio is complete |
+| `GET /surahs/{n}/audio?reciter={slug}` | `{surah, reciter: {slug, name}, basmala: file \| null, ayahs: [{ayah, …file}]}`. `reciter` is optional and defaults to the first one. |
+
+A **file** is `{url, size, sha256, duration_ms}`. Each URL's content never changes, because the file name includes its checksum, so the app can keep a file forever and verify it with `sha256`. `basmala` is the reciter's one shared Basmala recording, played as ayah 0 before surahs that open with it. It's the same file for every surah, so the app downloads it once.
+
+In production the URLs point at the CDN, not at this server: the API only hands out URLs, and it never streams the audio itself.
+
+### Suggested client audio flow (as the app does it)
+
+1. On launch: `GET /recitations` and save it, so it's known which surahs have audio, offline too.
+2. On opening a surah: use its saved manifest straight away, and refresh it in the background with `GET /surahs/{n}/audio`.
+3. On tapping an ayah: play the file from the device if it's there. Otherwise download it, check `sha256`, save it under its checksum, then play.
+4. While it plays: download the ayah before and after it, so next and previous start at once.

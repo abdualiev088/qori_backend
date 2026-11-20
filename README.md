@@ -3,7 +3,8 @@
 The server for Qori, the Hifdth app (Flutter, in `../Qori app`). Django + Django REST Framework, Postgres in production and SQLite locally.
 
 **Milestone 1 (this):** accounts (guest, email and password, Apple, Google) and learned-ayah sync.
-**Next:** schedule and session log, `/today` stats (goal, streak, sessions behind), surah content and audio. See the app's `docs/BACKEND.md`.
+**Milestone 2:** Quran content (114 surahs, ayah text) and recitation audio, downloaded by the app per ayah and kept on the device.
+**Next:** schedule and session log, `/today` stats (goal, streak, sessions behind). See the app's `docs/BACKEND.md`.
 
 The API contract is in [docs/api.md](docs/api.md).
 
@@ -20,7 +21,22 @@ cp .env.example .env            # DJANGO_DEBUG=1 is enough to start
 
 - The iOS Simulator reaches it at `http://localhost:8000`, and the Android emulator at `http://10.0.2.2:8000`.
 - Password reset emails print to the terminal.
-- `/admin` shows users, linked Apple/Google accounts and learned ayahs. `/health` returns `{"ok": true}`.
+- `/admin` shows users, linked Apple/Google accounts, learned ayahs, surahs, ayahs, reciters and audio files. `/health` returns `{"ok": true}`.
+
+### Quran text and audio
+
+`migrate` creates the 114 surahs. Then load the text, and import audio one surah at a time:
+
+```bash
+.venv/bin/python manage.py load_quran_text "../Qori app/assets/quran/quran.json"
+.venv/bin/python manage.py import_surah_audio "/path/to/01. Al-Fatihah" --reciter alijon-qori --reciter-name "Alijon Qori"
+```
+
+- A surah folder holds one MP3 per ayah and a `report.json` that maps each ayah to its file: `{"surah": 1, "ayahs": [{"ayah": 1, "file": "01. ….mp3"}]}`.
+- Importing again skips files that haven't changed and replaces the ones that have.
+- Importing Al-Fatihah also makes its ayah 1 the reciter's shared Basmala, which plays before surahs 2–114 except 9.
+- A surah shows up in `/v1/recitations` once all its ayahs are imported.
+- Locally, files go to `media/` and Django serves them. `media/` isn't in git.
 
 ## Tests
 
@@ -38,6 +54,9 @@ apps/accounts/     User (UUID id, optional email, guest flag), SocialAccount (Ap
 apps/progress/     LearnedAyah (one row per ayah), SurahSync (last-write clock per surah)
   services.py      replace (last write wins), merge (union), absorb (guest → account)
   surahs.py        ayah counts, mirrors lib/data/surahs.dart
+apps/quran/        Surah, Ayah (text), Reciter (with its shared Basmala), AudioFile (one per ayah)
+  views.py         public, cacheable content endpoints
+  management/      load_quran_text, import_surah_audio
 ```
 
 ## How it works
@@ -57,10 +76,23 @@ python manage.py collectstatic --noinput
 gunicorn config.wsgi --bind 0.0.0.0:$PORT
 ```
 
+### Audio at scale
+
+Audio is most of the traffic, so it never goes through Django in production:
+
+- Set `AWS_STORAGE_BUCKET_NAME` (plus `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) and imports go to that bucket instead of `media/`. Cloudflare R2 works the same way with `AWS_S3_ENDPOINT_URL`, and it charges nothing for downloads.
+- Put a CDN in front of the bucket and set `AWS_S3_CUSTOM_DOMAIN` to it. Manifests then hand out CDN URLs, and files are uploaded with `Cache-Control: public, max-age=31536000, immutable`. Their names include their checksum, so that's safe.
+- The content endpoints are public and cacheable, so the same CDN can cache `/v1/surahs*` and `/v1/recitations` in front of the API.
+- Each phone downloads a file once and keeps it, so a user's audio traffic stops once they've listened to a surah.
+
+What the API servers handle is then mostly sign-in and progress sync: small JSON requests.
+
 ## Before going live
 
 - **Apple:** turn on Sign in with Apple for the bundle ID. Put the bundle ID in `APPLE_CLIENT_IDS`.
 - **Google:** create the iOS, Android and web OAuth clients. Put all their IDs in `GOOGLE_CLIENT_IDS`.
 - **Email:** an SMTP provider, plus a page or deep link for `PASSWORD_RESET_URL`.
 - **HSTS:** decide on `SECURE_HSTS_INCLUDE_SUBDOMAINS` / `SECURE_HSTS_PRELOAD` for your domain.
+- **Audio rights:** confirm the licence for the recitation and for the translation text (Sahih International, via the app's `quran.json`).
+- **Audio size:** the Al-Fatihah files are 320 kbps stereo (about 300 KB per ayah). 64–96 kbps mono sounds the same for recitation and is 3–5× smaller, which cuts download time and CDN cost by the same factor.
 - **Apple account deletion:** `DELETE /v1/me` deletes the data. Apple also asks apps to revoke the Sign in with Apple token, which needs an Apple client secret (`.p8` key). That's not done yet.
