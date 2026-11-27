@@ -5,6 +5,7 @@ services:
     name: qori-backend
     runtime: python
     plan: free
+    region: frankfurt  # keep the server next to the database (Neon, Frankfurt)
     branch: main
     autoDeploy: true
     buildCommand: ./build.sh
