@@ -1,0 +1,35 @@
+# Render blueprint: one free web service, deployed on every push to main.
+# The database is Neon (free Postgres); paste its URL into DATABASE_URL in the Render dashboard.
+services:
+  - type: web
+    name: qori-backend
+    runtime: python
+    plan: free
+    branch: main
+    autoDeploy: true
+    buildCommand: ./build.sh
+    startCommand: gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 2 --timeout 60
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: AWS_STORAGE_BUCKET_NAME
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_S3_ENDPOINT_URL
+        sync: false
+      - key: AWS_S3_CUSTOM_DOMAIN
+        sync: false
+      - key: APPLE_CLIENT_IDS
+        sync: false
+      - key: GOOGLE_CLIENT_IDS
+        sync: false

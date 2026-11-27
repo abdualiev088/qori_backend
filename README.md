@@ -76,6 +76,13 @@ python manage.py collectstatic --noinput
 gunicorn config.wsgi --bind 0.0.0.0:$PORT
 ```
 
+### Free: Render + Neon
+
+- **Render** runs the app (`render.yaml`, `build.sh`). Every push to `main` builds, migrates and deploys it. The free plan sleeps after 15 minutes without requests, so the first request after that takes about a minute.
+- **Neon** is the free Postgres. Paste its connection string into `DATABASE_URL` on Render.
+- **Cloudflare R2** holds the audio, via the `AWS_*` variables.
+- Import audio from your Mac against the live database and bucket: run `import_surah_audio` with `DATABASE_URL` and the `AWS_*` variables set.
+
 ### Audio at scale
 
 Audio is most of the traffic, so it never goes through Django in production:
