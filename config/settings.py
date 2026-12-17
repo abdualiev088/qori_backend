@@ -166,9 +166,12 @@ SIMPLE_JWT = {
 APPLE_CLIENT_IDS = env_list("APPLE_CLIENT_IDS")
 GOOGLE_CLIENT_IDS = env_list("GOOGLE_CLIENT_IDS")
 
-# Password reset email. "{uid}" and "{token}" are filled in; point it at an app deep link or a web page.
-PASSWORD_RESET_URL = os.environ.get("PASSWORD_RESET_URL", "qori://reset-password?uid={uid}&token={token}")
+# Password reset email. "{uid}" and "{token}" are filled in. Empty (the default): the link
+# opens this server's own /reset-password page, which works in any browser.
+PASSWORD_RESET_URL = os.environ.get("PASSWORD_RESET_URL", "")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Qori <no-reply@localhost>")
+# Console prints emails to the log. Production on Render: apps.accounts.email.BrevoEmailBackend with
+# BREVO_API_KEY (Render's free plan blocks SMTP ports, so the SMTP backend can't connect there).
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))

@@ -42,7 +42,7 @@ An expired or invalid guest token is ignored and never blocks sign-in.
 | `POST /auth/social` | `{provider: "apple"\|"google", id_token, name?}` | tokens. `401 invalid_id_token` / `provider_not_configured`. Send `name` from Apple's credential: Apple gives it to the app only on the first sign-in. |
 | `POST /auth/refresh` | `{refresh}` | `{access, refresh}`. The old refresh token stops working, so save the new one. `401 invalid_refresh_token` means: sign in again. |
 | `POST /auth/signout` | `{refresh}` | `204`. Revokes this device's refresh token. |
-| `POST /auth/password/reset` | `{email}` | Always `204` (doesn't reveal whether the email exists). Emails a link built from `PASSWORD_RESET_URL`. |
+| `POST /auth/password/reset` | `{email}` | Always `204` (doesn't reveal whether the email exists). Emails a link to the server's `/reset-password` page (or to `PASSWORD_RESET_URL` when set), where a browser sets the new password. |
 | `POST /auth/password/reset/confirm` | `{uid, token, password}` | tokens, and every other session is signed out. `400` with `fields.token` for a bad or expired link. |
 
 Throttled per IP: auth endpoints at 20 per minute, password reset at 5 per hour (`429`).

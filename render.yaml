@@ -30,6 +30,13 @@ services:
         sync: false
       - key: AWS_S3_CUSTOM_DOMAIN
         sync: false
+      # Password reset email through Brevo's HTTP API (the free plan blocks SMTP).
+      - key: EMAIL_BACKEND
+        value: apps.accounts.email.BrevoEmailBackend
+      - key: BREVO_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
       # Not secrets: the app's bundle ID and Google OAuth client IDs (iOS, web).
       - key: APPLE_CLIENT_IDS
         value: com.abdualiev088.qori

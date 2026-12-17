@@ -148,10 +148,84 @@ class PasswordResetTests(ApiTest):
         self.assertEqual(self.client.post("/v1/auth/password/reset", {"email": "x@y.co"}).status_code, 204)
         self.assertEqual(len(mail.outbox), 0)
 
+    def reset_link(self):
+        User.objects.create_user("a@b.co", "secret123")
+        self.client.post("/v1/auth/password/reset", {"email": "a@b.co"})
+        return mail.outbox[0].body.split()[mail.outbox[0].body.split().index("Qori:") + 1]
+
+    def test_the_link_opens_this_servers_page_and_the_page_sets_the_password(self):
+        link = self.reset_link()
+        self.assertTrue(link.startswith("http://testserver/reset-password?uid="))
+        page = self.client.get(link)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "a@b.co")
+        self.assertEqual(page["Cache-Control"], "no-store")
+
+        query = link.split("?", 1)[1]
+        params = dict(part.split("=", 1) for part in query.split("&"))
+        weak = self.client.post("/reset-password", {**params, "password": "short"})
+        self.assertEqual(weak.status_code, 400)
+        done = self.client.post("/reset-password", {**params, "password": "newpass99"})
+        self.assertContains(done, "Password changed")
+        res = self.client.post("/v1/auth/email/signin", {"email": "a@b.co", "password": "newpass99"})
+        self.assertEqual(res.status_code, 200)
+        # One use only: the token changes with the password.
+        self.assertContains(self.client.get(link), "expired", status_code=400)
+
+    def test_a_broken_link_says_it_expired(self):
+        self.assertContains(self.client.get("/reset-password?uid=zzz&token=x"), "expired", status_code=400)
+
+    @override_settings(PASSWORD_RESET_URL="qori://reset-password?uid={uid}&token={token}")
+    def test_a_configured_link_is_used_as_is(self):
+        self.assertTrue(self.reset_link().startswith("qori://reset-password?uid="))
+
     def test_a_bad_token_is_rejected(self):
         res = self.client.post("/v1/auth/password/reset/confirm", {"uid": "zzz", "token": "x", "password": "newpass99"})
         self.assertEqual(res.status_code, 400)
         self.assertIn("token", res.data["error"]["fields"])
+
+
+class BrevoBackendTests(ApiTest):
+    @override_settings(EMAIL_BACKEND="apps.accounts.email.BrevoEmailBackend", DEFAULT_FROM_EMAIL="Qori <hi@qori.test>")
+    def test_sends_through_brevo_api_with_the_key_header(self):
+        from django.core.mail import send_mail
+
+        calls = []
+
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                return b"{}"
+
+        def fake_urlopen(request, timeout):
+            calls.append(request)
+            return Response()
+
+        with mock.patch.dict("os.environ", {"BREVO_API_KEY": "test-key"}), mock.patch(
+            "urllib.request.urlopen", fake_urlopen
+        ):
+            self.assertEqual(send_mail("Hi", "Body", None, ["a@b.co"]), 1)
+        import json
+
+        body = json.loads(calls[0].data)
+        self.assertEqual(calls[0].full_url, "https://api.brevo.com/v3/smtp/email")
+        self.assertEqual(calls[0].get_header("Api-key"), "test-key")
+        self.assertEqual(body["sender"], {"email": "hi@qori.test", "name": "Qori"})
+        self.assertEqual(body["to"], [{"email": "a@b.co"}])
+        self.assertEqual(body["textContent"], "Body")
+
+    @override_settings(EMAIL_BACKEND="apps.accounts.email.BrevoEmailBackend")
+    def test_without_a_key_sending_fails_loudly(self):
+        from django.core.mail import send_mail
+
+        with mock.patch.dict("os.environ", {"BREVO_API_KEY": ""}):
+            with self.assertRaises(RuntimeError):
+                send_mail("Hi", "Body", None, ["a@b.co"])
 
 
 class MeTests(ApiTest):

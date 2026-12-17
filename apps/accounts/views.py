@@ -116,13 +116,19 @@ class PasswordResetView(AuthView):
         data.is_valid(raise_exception=True)
         user = User.objects.filter(email=normalize_email(data.validated_data["email"]), is_active=True).first()
         if user and user.has_usable_password():
-            link = settings.PASSWORD_RESET_URL.format(
-                uid=urlsafe_base64_encode(force_bytes(user.pk)), token=default_token_generator.make_token(user)
-            )
+            uid, token = urlsafe_base64_encode(force_bytes(user.pk)), default_token_generator.make_token(user)
+            if settings.PASSWORD_RESET_URL:
+                link = settings.PASSWORD_RESET_URL.format(uid=uid, token=token)
+            else:
+                # The reset page on this same server (apps/accounts/reset_page.py).
+                link = request.build_absolute_uri(f"/reset-password?uid={uid}&token={token}")
             send_mail(
-                "Reset your Qori password",
-                f"Assalamu alaikum,\n\nTap this link to choose a new password:\n{link}\n\n"
-                "If you didn't ask for this, you can ignore this email.",
+                "Reset your Qori password · Сброс пароля Qori",
+                f"Assalamu alaikum,\n\nOpen this link to choose a new password for Qori:\n{link}\n\n"
+                "If you didn't ask for this, you can ignore this email.\n\n"
+                "---\n\n"
+                f"Ассаляму алейкум!\n\nОткройте ссылку, чтобы задать новый пароль для Qori:\n{link}\n\n"
+                "Если вы не запрашивали сброс, просто не обращайте внимания на это письмо.",
                 None,
                 [user.email],
             )

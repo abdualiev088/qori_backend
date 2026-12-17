@@ -98,7 +98,7 @@ What the API servers handle is then mostly sign-in and progress sync: small JSON
 
 - **Apple:** turn on Sign in with Apple for the bundle ID. Put the bundle ID in `APPLE_CLIENT_IDS`.
 - **Google:** create the iOS, Android and web OAuth clients. Put all their IDs in `GOOGLE_CLIENT_IDS`.
-- **Email:** an SMTP provider, plus a page or deep link for `PASSWORD_RESET_URL`.
+- **Email:** Brevo's HTTP API (`EMAIL_BACKEND=apps.accounts.email.BrevoEmailBackend`, `BREVO_API_KEY`, a verified sender in `DEFAULT_FROM_EMAIL`); Render's free plan blocks SMTP. Reset links open the server's own `/reset-password` page.
 - **HSTS:** decide on `SECURE_HSTS_INCLUDE_SUBDOMAINS` / `SECURE_HSTS_PRELOAD` for your domain.
 - **Audio rights:** confirm the licence for the recitation and for the translation text (Sahih International, via the app's `quran.json`).
 - **Audio size:** the Al-Fatihah files are 320 kbps stereo (about 300 KB per ayah). 64–96 kbps mono sounds the same for recitation and is 3–5× smaller, which cuts download time and CDN cost by the same factor.
