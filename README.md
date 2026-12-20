@@ -78,7 +78,7 @@ gunicorn config.wsgi --bind 0.0.0.0:$PORT
 
 ### Free: Render + Neon
 
-- **Render** runs the app (`render.yaml`, `build.sh`). Every push to `main` builds, migrates and deploys it. The free plan sleeps after 15 minutes without requests, so the first request after that takes about a minute.
+- **Render** runs the app (`render.yaml`, `build.sh`). Every push to `main` builds, migrates and deploys it. The free plan sleeps after 15 minutes without requests, so the first request after that takes about a minute. To avoid that, the GitHub Actions workflow `.github/workflows/keep-awake.yml` pings `/health` every 10 minutes; one always-on service fits in the free 750 hours a month. GitHub turns scheduled workflows off after 60 days without commits, so re-enable it in the Actions tab if the server starts sleeping again.
 - **Neon** is the free Postgres. Paste its connection string into `DATABASE_URL` on Render.
 - **Cloudflare R2** holds the audio, via the `AWS_*` variables.
 - Import audio from your Mac against the live database and bucket: run `import_surah_audio` with `DATABASE_URL` and the `AWS_*` variables set.
