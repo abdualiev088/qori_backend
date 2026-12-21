@@ -1,3 +1,6 @@
+# Backup for the Cloudflare Worker qori-keep-awake (keep-awake/worker.js),
+# which is the main pinger: GitHub skips most scheduled runs.
+#
 # Render's free plan puts the server to sleep after 15 minutes without
 # requests, and the first request after that waits 25-40 s. This pings
 # /health every 10 minutes so sign-in stays fast (App Review included).
